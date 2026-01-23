@@ -383,9 +383,3 @@ docker compose logs -f mirror-maker
 docker compose logs -f kafka-connect
 ```
 
-## Дополнительные материалы
-
-- [Apache Kafka Documentation](https://kafka.apache.org/documentation/)
-- [Confluent Platform Security](https://docs.confluent.io/platform/current/security/index.html)
-- [MirrorMaker 2 Guide](https://kafka.apache.org/documentation/#georeplication)
-- [Kafka Connect](https://kafka.apache.org/documentation/#connect)
