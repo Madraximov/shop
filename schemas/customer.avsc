@@ -1,0 +1,82 @@
+{
+  "type": "record",
+  "name": "CustomerEvent",
+  "namespace": "com.shop.events",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "doc": "Unique event identifier"
+    },
+    {
+      "name": "event_type",
+      "type": {
+        "type": "enum",
+        "name": "CustomerEventType",
+        "symbols": ["CREATED", "UPDATED", "DELETED"]
+      },
+      "doc": "Type of customer event"
+    },
+    {
+      "name": "customer",
+      "type": {
+        "type": "record",
+        "name": "Customer",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "doc": "Customer unique identifier"
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "doc": "Customer full name"
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "doc": "Customer email address"
+          },
+          {
+            "name": "phone",
+            "type": ["null", "string"],
+            "default": null,
+            "doc": "Customer phone number"
+          },
+          {
+            "name": "address",
+            "type": ["null", "string"],
+            "default": null,
+            "doc": "Customer address"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "type": "long",
+              "logicalType": "timestamp-millis"
+            },
+            "doc": "Creation timestamp"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "type": "long",
+              "logicalType": "timestamp-millis"
+            },
+            "doc": "Last update timestamp"
+          }
+        ]
+      },
+      "doc": "Customer data"
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Event timestamp"
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "type": "record",
+  "name": "OrderEvent",
+  "namespace": "com.shop.events",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "doc": "Unique event identifier"
+    },
+    {
+      "name": "event_type",
+      "type": {
+        "type": "enum",
+        "name": "OrderEventType",
+        "symbols": ["CREATED", "UPDATED", "CANCELLED", "COMPLETED"]
+      },
+      "doc": "Type of order event"
+    },
+    {
+      "name": "order",
+      "type": {
+        "type": "record",
+        "name": "Order",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "doc": "Order unique identifier"
+          },
+          {
+            "name": "customer_id",
+            "type": "string",
+            "doc": "Customer identifier"
+          },
+          {
+            "name": "items",
+            "type": {
+              "type": "array",
+              "items": {
+                "type": "record",
+                "name": "OrderItem",
+                "fields": [
+                  {
+                    "name": "product_id",
+                    "type": "string",
+                    "doc": "Product identifier"
+                  },
+                  {
+                    "name": "product_name",
+                    "type": "string",
+                    "doc": "Product name at time of order"
+                  },
+                  {
+                    "name": "quantity",
+                    "type": "int",
+                    "doc": "Quantity ordered"
+                  },
+                  {
+                    "name": "unit_price",
+                    "type": {
+                      "type": "bytes",
+                      "logicalType": "decimal",
+                      "precision": 10,
+                      "scale": 2
+                    },
+                    "doc": "Price per unit at time of order"
+                  }
+                ]
+              }
+            },
+            "doc": "Order items"
+          },
+          {
+            "name": "total",
+            "type": {
+              "type": "bytes",
+              "logicalType": "decimal",
+              "precision": 12,
+              "scale": 2
+            },
+            "doc": "Order total amount"
+          },
+          {
+            "name": "status",
+            "type": {
+              "type": "enum",
+              "name": "OrderStatus",
+              "symbols": ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"]
+            },
+            "doc": "Current order status"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "type": "long",
+              "logicalType": "timestamp-millis"
+            },
+            "doc": "Creation timestamp"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "type": "long",
+              "logicalType": "timestamp-millis"
+            },
+            "doc": "Last update timestamp"
+          }
+        ]
+      },
+      "doc": "Order data"
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Event timestamp"
+    }
+  ]
+}

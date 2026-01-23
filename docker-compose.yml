@@ -1,0 +1,559 @@
+services:
+  # ==================== PRIMARY KAFKA CLUSTER ====================
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      KAFKA_OPTS: "-Djava.security.auth.login.config=/etc/zookeeper/secrets/zookeeper_jaas.conf"
+    ports:
+      - "2181:2181"
+    volumes:
+      - ./secrets/zookeeper_jaas.conf:/etc/zookeeper/secrets/zookeeper_jaas.conf:ro
+    networks:
+      - kafka-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  broker-1:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: broker-1
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+      - "9192:9192"
+      - "7071:7071"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # Listeners
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,EXTERNAL_SSL://0.0.0.0:9192
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-1:29092,EXTERNAL://localhost:9092,EXTERNAL_SSL://localhost:9192
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SASL_PLAINTEXT,EXTERNAL:PLAINTEXT,EXTERNAL_SSL:SASL_SSL
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # SASL Configuration
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: SCRAM-SHA-512
+      # SSL Configuration
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/certs/broker-1.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: kafka-secret
+      KAFKA_SSL_KEY_PASSWORD: kafka-secret
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/certs/broker-1.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: kafka-secret
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      # ACL Configuration
+      KAFKA_AUTHORIZER_CLASS_NAME: kafka.security.authorizer.AclAuthorizer
+      KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      # Replication
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # JMX
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: broker-1
+      KAFKA_OPTS: "-Djava.security.auth.login.config=/etc/kafka/secrets/broker_jaas.conf"
+      EXTRA_ARGS: -javaagent:/opt/jmx-exporter/jmx_prometheus_javaagent.jar=7071:/opt/jmx-exporter/kafka-jmx-config.yml
+    volumes:
+      - ./secrets:/etc/kafka/secrets:ro
+      - ./monitoring/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx-exporter/jmx_prometheus_javaagent.jar:ro
+      - ./monitoring/jmx-exporter/kafka-jmx-config.yml:/opt/jmx-exporter/kafka-jmx-config.yml:ro
+    networks:
+      - kafka-network
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  broker-2:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: broker-2
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9093:9093"
+      - "9193:9193"
+      - "7072:7071"
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29093,EXTERNAL://0.0.0.0:9093,EXTERNAL_SSL://0.0.0.0:9193
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-2:29093,EXTERNAL://localhost:9093,EXTERNAL_SSL://localhost:9193
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SASL_PLAINTEXT,EXTERNAL:PLAINTEXT,EXTERNAL_SSL:SASL_SSL
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: SCRAM-SHA-512
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/certs/broker-2.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: kafka-secret
+      KAFKA_SSL_KEY_PASSWORD: kafka-secret
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/certs/broker-2.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: kafka-secret
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_AUTHORIZER_CLASS_NAME: kafka.security.authorizer.AclAuthorizer
+      KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: broker-2
+      KAFKA_OPTS: "-Djava.security.auth.login.config=/etc/kafka/secrets/broker_jaas.conf"
+      EXTRA_ARGS: -javaagent:/opt/jmx-exporter/jmx_prometheus_javaagent.jar=7071:/opt/jmx-exporter/kafka-jmx-config.yml
+    volumes:
+      - ./secrets:/etc/kafka/secrets:ro
+      - ./monitoring/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx-exporter/jmx_prometheus_javaagent.jar:ro
+      - ./monitoring/jmx-exporter/kafka-jmx-config.yml:/opt/jmx-exporter/kafka-jmx-config.yml:ro
+    networks:
+      - kafka-network
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9093"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  broker-3:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: broker-3
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9094:9094"
+      - "9194:9194"
+      - "7073:7071"
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29094,EXTERNAL://0.0.0.0:9094,EXTERNAL_SSL://0.0.0.0:9194
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-3:29094,EXTERNAL://localhost:9094,EXTERNAL_SSL://localhost:9194
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SASL_PLAINTEXT,EXTERNAL:PLAINTEXT,EXTERNAL_SSL:SASL_SSL
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: SCRAM-SHA-512
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/certs/broker-3.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: kafka-secret
+      KAFKA_SSL_KEY_PASSWORD: kafka-secret
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/certs/broker-3.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: kafka-secret
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_AUTHORIZER_CLASS_NAME: kafka.security.authorizer.AclAuthorizer
+      KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: broker-3
+      KAFKA_OPTS: "-Djava.security.auth.login.config=/etc/kafka/secrets/broker_jaas.conf"
+      EXTRA_ARGS: -javaagent:/opt/jmx-exporter/jmx_prometheus_javaagent.jar=7071:/opt/jmx-exporter/kafka-jmx-config.yml
+    volumes:
+      - ./secrets:/etc/kafka/secrets:ro
+      - ./monitoring/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx-exporter/jmx_prometheus_javaagent.jar:ro
+      - ./monitoring/jmx-exporter/kafka-jmx-config.yml:/opt/jmx-exporter/kafka-jmx-config.yml:ro
+    networks:
+      - kafka-network
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9094"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  # Init container - creates users, topics, and ACLs
+  init-kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: init-kafka
+    depends_on:
+      broker-1:
+        condition: service_healthy
+      broker-2:
+        condition: service_healthy
+      broker-3:
+        condition: service_healthy
+    volumes:
+      - ./secrets:/etc/kafka/secrets:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "
+      echo '=== Creating SCRAM users ===' &&
+      kafka-configs --bootstrap-server broker-1:9092 --alter --add-config 'SCRAM-SHA-512=[password=admin-secret]' --entity-type users --entity-name admin &&
+      kafka-configs --bootstrap-server broker-1:9092 --alter --add-config 'SCRAM-SHA-512=[password=shop-producer-secret]' --entity-type users --entity-name shop-producer &&
+      kafka-configs --bootstrap-server broker-1:9092 --alter --add-config 'SCRAM-SHA-512=[password=client-producer-secret]' --entity-type users --entity-name client-producer &&
+      kafka-configs --bootstrap-server broker-1:9092 --alter --add-config 'SCRAM-SHA-512=[password=filter-secret]' --entity-type users --entity-name filter-service &&
+      kafka-configs --bootstrap-server broker-1:9092 --alter --add-config 'SCRAM-SHA-512=[password=connect-secret]' --entity-type users --entity-name connect-worker &&
+      kafka-configs --bootstrap-server broker-1:9092 --alter --add-config 'SCRAM-SHA-512=[password=analytics-secret]' --entity-type users --entity-name analytics-service &&
+      kafka-configs --bootstrap-server broker-1:9092 --alter --add-config 'SCRAM-SHA-512=[password=mirror-secret]' --entity-type users --entity-name mirror-maker &&
+      echo '=== Creating topics ===' &&
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic shop.products --replication-factor 3 --partitions 3 &&
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic shop.products.filtered --replication-factor 3 --partitions 3 &&
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic shop.inventory --replication-factor 3 --partitions 3 &&
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic client.customers --replication-factor 3 --partitions 3 &&
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic client.orders --replication-factor 3 --partitions 3 &&
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic analytics.recommendations --replication-factor 3 --partitions 3 &&
+      echo '=== Setting up ACLs ===' &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:shop-producer --operation Write --operation Describe --topic shop.products &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:shop-producer --operation Write --operation Describe --topic shop.inventory &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:client-producer --operation Write --operation Describe --topic client.customers &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:client-producer --operation Write --operation Describe --topic client.orders &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:filter-service --operation Read --operation Describe --topic shop.products &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:filter-service --operation Write --operation Describe --topic shop.products.filtered &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:filter-service --operation Read --group filter-group &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:connect-worker --operation Read --operation Describe --topic shop.products.filtered &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:connect-worker --operation All --topic connect-configs &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:connect-worker --operation All --topic connect-offsets &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:connect-worker --operation All --topic connect-status &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:connect-worker --operation Read --group connect-cluster &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:analytics-service --operation Read --operation Describe --topic shop.products.filtered &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:analytics-service --operation Read --operation Describe --topic client.orders &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:analytics-service --operation Write --operation Describe --topic analytics.recommendations &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:analytics-service --operation Read --group analytics-group &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:mirror-maker --operation Read --operation Describe --topic '*' &&
+      kafka-acls --bootstrap-server broker-1:9092 --add --allow-principal User:mirror-maker --operation Read --group 'mirror-maker-*' &&
+      echo '=== Listing topics ===' &&
+      kafka-topics --bootstrap-server broker-1:9092 --list &&
+      echo '=== Init complete! ==='
+      "
+    networks:
+      - kafka-network
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.5.0
+    container_name: schema-registry
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+    ports:
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: broker-1:29092,broker-2:29093,broker-3:29094
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      SCHEMA_REGISTRY_KAFKASTORE_SASL_MECHANISM: SCRAM-SHA-512
+      SCHEMA_REGISTRY_KAFKASTORE_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"admin\" password=\"admin-secret\";"
+    networks:
+      - kafka-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafdrop:
+    image: obsidiandynamics/kafdrop:4.0.1
+    container_name: kafdrop
+    depends_on:
+      schema-registry:
+        condition: service_healthy
+    ports:
+      - "9000:9000"
+    environment:
+      KAFKA_BROKERCONNECT: broker-1:29092,broker-2:29093,broker-3:29094
+      SCHEMAREGISTRY_CONNECT: http://schema-registry:8081
+      JVM_OPTS: "-Xms32M -Xmx64M"
+      KAFKA_PROPERTIES: "c2FzbC5tZWNoYW5pc209U0NSQU0tU0hBLTUxMgpzZWN1cml0eS5wcm90b2NvbD1TQVNMX1BMQUlOVEVYVApzYXNsLmphYXMuY29uZmlnPW9yZy5hcGFjaGUua2Fma2EuY29tbW9uLnNlY3VyaXR5LnNjcmFtLlNjcmFtTG9naW5Nb2R1bGUgcmVxdWlyZWQgdXNlcm5hbWU9ImFkbWluIiBwYXNzd29yZD0iYWRtaW4tc2VjcmV0Ijs="
+    networks:
+      - kafka-network
+
+  # ==================== SECONDARY KAFKA CLUSTER (for MirrorMaker) ====================
+
+  zookeeper-2:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper-2
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2182
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2182:2182"
+    networks:
+      - kafka-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2182"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  broker-secondary:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: broker-secondary
+    depends_on:
+      zookeeper-2:
+        condition: service_healthy
+    ports:
+      - "9095:9095"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-2:2182
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9095,INTERNAL://0.0.0.0:29095
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9095,INTERNAL://broker-secondary:29095
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    networks:
+      - kafka-network
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9095"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  # MirrorMaker 2 for replication to secondary cluster
+  mirror-maker:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: mirror-maker
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+      broker-secondary:
+        condition: service_healthy
+    volumes:
+      - ./secrets:/etc/kafka/secrets:ro
+      - ./config/mm2.properties:/etc/kafka/mm2.properties:ro
+    command: ["connect-mirror-maker", "/etc/kafka/mm2.properties"]
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  # ==================== STREAM PROCESSING ====================
+
+  filter-service:
+    build:
+      context: ./filter-service
+      dockerfile: Dockerfile
+    container_name: filter-service
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: broker-1:29092,broker-2:29093,broker-3:29094
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_SASL_USERNAME: filter-service
+      KAFKA_SASL_PASSWORD: filter-secret
+      INPUT_TOPIC: shop.products
+      OUTPUT_TOPIC: shop.products.filtered
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  # ==================== KAFKA CONNECT ====================
+
+  kafka-connect:
+    image: confluentinc/cp-kafka-connect:7.5.0
+    container_name: kafka-connect
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+    ports:
+      - "8083:8083"
+    environment:
+      CONNECT_BOOTSTRAP_SERVERS: broker-1:29092,broker-2:29093,broker-3:29094
+      CONNECT_REST_PORT: 8083
+      CONNECT_GROUP_ID: connect-cluster
+      CONNECT_CONFIG_STORAGE_TOPIC: connect-configs
+      CONNECT_OFFSET_STORAGE_TOPIC: connect-offsets
+      CONNECT_STATUS_STORAGE_TOPIC: connect-status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
+      CONNECT_PLUGIN_PATH: /usr/share/java,/usr/share/confluent-hub-components
+      CONNECT_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      CONNECT_SASL_MECHANISM: SCRAM-SHA-512
+      CONNECT_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"connect-worker\" password=\"connect-secret\";"
+      CONNECT_CONSUMER_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      CONNECT_CONSUMER_SASL_MECHANISM: SCRAM-SHA-512
+      CONNECT_CONSUMER_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"connect-worker\" password=\"connect-secret\";"
+      CONNECT_PRODUCER_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      CONNECT_PRODUCER_SASL_MECHANISM: SCRAM-SHA-512
+      CONNECT_PRODUCER_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"connect-worker\" password=\"connect-secret\";"
+    volumes:
+      - ./data/connect:/data
+      - ./config/connect-init.sh:/etc/kafka/connect-init.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "
+      mkdir -p /data &&
+      /etc/confluent/docker/run &
+      sleep 45 &&
+      curl -X POST http://localhost:8083/connectors -H 'Content-Type: application/json' -d '{\"name\":\"file-sink-filtered-products\",\"config\":{\"connector.class\":\"org.apache.kafka.connect.file.FileStreamSinkConnector\",\"tasks.max\":\"1\",\"topics\":\"shop.products.filtered\",\"file\":\"/data/filtered-products.txt\"}}' || true &&
+      wait
+      "
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  # ==================== ANALYTICS SERVICE ====================
+
+  analytics-service:
+    build:
+      context: ./analytics-service
+      dockerfile: Dockerfile
+    container_name: analytics-service
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: broker-1:29092,broker-2:29093,broker-3:29094
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_SASL_USERNAME: analytics-service
+      KAFKA_SASL_PASSWORD: analytics-secret
+      INPUT_TOPICS: shop.products.filtered,client.orders
+      OUTPUT_TOPIC: analytics.recommendations
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  # ==================== MONITORING STACK ====================
+
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.26.0
+    container_name: alertmanager
+    ports:
+      - "9096:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:latest
+    container_name: kafka-exporter
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+    ports:
+      - "9308:9308"
+    command:
+      - '--kafka.server=broker-1:29092'
+      - '--kafka.server=broker-2:29093'
+      - '--kafka.server=broker-3:29094'
+      - '--sasl.enabled'
+      - '--sasl.mechanism=scram-sha512'
+      - '--sasl.username=admin'
+      - '--sasl.password=admin-secret'
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  # ==================== APPLICATIONS ====================
+
+  shop-api:
+    build:
+      context: ./shop-api
+      dockerfile: Dockerfile
+    container_name: shop-api
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+    ports:
+      - "8001:8001"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: broker-1:29092,broker-2:29093,broker-3:29094
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_SASL_USERNAME: shop-producer
+      KAFKA_SASL_PASSWORD: shop-producer-secret
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      APP_PORT: 8001
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+  client-api:
+    build:
+      context: ./client-api
+      dockerfile: Dockerfile
+    container_name: client-api
+    depends_on:
+      init-kafka:
+        condition: service_completed_successfully
+    ports:
+      - "8002:8002"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: broker-1:29092,broker-2:29093,broker-3:29094
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_SASL_USERNAME: client-producer
+      KAFKA_SASL_PASSWORD: client-producer-secret
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      APP_PORT: 8002
+    networks:
+      - kafka-network
+    restart: unless-stopped
+
+networks:
+  kafka-network:
+    driver: bridge
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:

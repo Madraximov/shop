@@ -1,0 +1,93 @@
+{
+  "type": "record",
+  "name": "ProductEvent",
+  "namespace": "com.shop.events",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "doc": "Unique event identifier"
+    },
+    {
+      "name": "event_type",
+      "type": {
+        "type": "enum",
+        "name": "ProductEventType",
+        "symbols": ["CREATED", "UPDATED", "DELETED"]
+      },
+      "doc": "Type of product event"
+    },
+    {
+      "name": "product",
+      "type": {
+        "type": "record",
+        "name": "Product",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "doc": "Product unique identifier"
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "doc": "Product name"
+          },
+          {
+            "name": "description",
+            "type": ["null", "string"],
+            "default": null,
+            "doc": "Product description"
+          },
+          {
+            "name": "price",
+            "type": {
+              "type": "bytes",
+              "logicalType": "decimal",
+              "precision": 10,
+              "scale": 2
+            },
+            "doc": "Product price"
+          },
+          {
+            "name": "category",
+            "type": ["null", "string"],
+            "default": null,
+            "doc": "Product category"
+          },
+          {
+            "name": "stock",
+            "type": "int",
+            "default": 0,
+            "doc": "Current stock quantity"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "type": "long",
+              "logicalType": "timestamp-millis"
+            },
+            "doc": "Creation timestamp"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "type": "long",
+              "logicalType": "timestamp-millis"
+            },
+            "doc": "Last update timestamp"
+          }
+        ]
+      },
+      "doc": "Product data"
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Event timestamp"
+    }
+  ]
+}

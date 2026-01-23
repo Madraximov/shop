@@ -1,0 +1,64 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Kafka Brokers via JMX Exporter (port 7071)
+  - job_name: 'kafka-brokers'
+    static_configs:
+      - targets:
+          - 'broker-1:7071'
+          - 'broker-2:7071'
+          - 'broker-3:7071'
+        labels:
+          cluster: 'kafka-main'
+
+  # Zookeeper
+  # NOTE: Disabled - Confluent Zookeeper doesn't expose Prometheus metrics by default
+  # - job_name: 'zookeeper'
+  #   static_configs:
+  #     - targets: ['zookeeper:8080']
+  #       labels:
+  #         cluster: 'kafka-main'
+
+  # Schema Registry
+  # NOTE: Disabled - Schema Registry doesn't expose /metrics endpoint by default
+  # - job_name: 'schema-registry'
+  #   static_configs:
+  #     - targets: ['schema-registry:8081']
+  #       labels:
+  #         cluster: 'kafka-main'
+  #   metrics_path: /metrics
+
+  # Shop API
+  - job_name: 'shop-api'
+    static_configs:
+      - targets: ['shop-api:8001']
+    metrics_path: /metrics
+
+  # Client API
+  - job_name: 'client-api'
+    static_configs:
+      - targets: ['client-api:8002']
+    metrics_path: /metrics
+
+  # Kafka Exporter (lag metrics)
+  - job_name: 'kafka-exporter'
+    static_configs:
+      - targets: ['kafka-exporter:9308']
+        labels:
+          cluster: 'kafka-main'

@@ -1,0 +1,142 @@
+groups:
+  - name: kafka_alerts
+    rules:
+      # Broker Down
+      - alert: KafkaBrokerDown
+        expr: up{job="kafka-brokers"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kafka Broker is down"
+          description: "Kafka broker {{ $labels.instance }} has been down for more than 1 minute."
+
+      # Under Replicated Partitions
+      - alert: KafkaUnderReplicatedPartitions
+        expr: kafka_server_replicamanager_underreplicatedpartitions > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka has under-replicated partitions"
+          description: "Broker {{ $labels.instance }} has {{ $value }} under-replicated partitions."
+
+      # Offline Partitions
+      - alert: KafkaOfflinePartitions
+        expr: kafka_controller_kafkacontroller_offlinepartitionscount > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kafka has offline partitions"
+          description: "There are {{ $value }} offline partitions in the cluster."
+
+      # No Active Controller
+      - alert: KafkaNoActiveController
+        expr: sum(kafka_controller_kafkacontroller_activecontrollercount) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No active Kafka controller"
+          description: "There is no active controller in the Kafka cluster."
+
+      # Multiple Active Controllers
+      - alert: KafkaMultipleActiveControllers
+        expr: sum(kafka_controller_kafkacontroller_activecontrollercount) > 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Multiple active Kafka controllers"
+          description: "There are {{ $value }} active controllers in the cluster. Should be exactly 1."
+
+      # ISR Shrinking
+      - alert: KafkaISRShrinking
+        expr: rate(kafka_server_isr_shrinks_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka ISR is shrinking"
+          description: "ISR shrinks are occurring on broker {{ $labels.instance }}."
+
+      # High Request Latency
+      - alert: KafkaHighProduceLatency
+        expr: kafka_network_requestmetrics_totaltime_ms_p99{request="Produce"} > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Kafka produce latency"
+          description: "Produce request latency p99 is {{ $value }}ms on {{ $labels.instance }}."
+
+      - alert: KafkaHighFetchLatency
+        expr: kafka_network_requestmetrics_totaltime_ms_p99{request="FetchConsumer"} > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Kafka fetch latency"
+          description: "Fetch request latency p99 is {{ $value }}ms on {{ $labels.instance }}."
+
+      # JVM Memory
+      - alert: KafkaHighJVMMemoryUsage
+        expr: (jvm_memory_heap_used_bytes / jvm_memory_heap_max_bytes) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High JVM memory usage on Kafka broker"
+          description: "JVM heap memory usage is {{ $value | printf \"%.1f\" }}% on {{ $labels.instance }}."
+
+      # Consumer Lag (from kafka-exporter)
+      - alert: KafkaConsumerLagHigh
+        expr: kafka_consumergroup_lag > 10000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Kafka consumer lag"
+          description: "Consumer group {{ $labels.consumergroup }} has a lag of {{ $value }} on topic {{ $labels.topic }}."
+
+      # Under Min ISR
+      - alert: KafkaUnderMinISR
+        expr: kafka_server_under_min_isr_partitions > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Partitions under minimum ISR"
+          description: "{{ $value }} partitions are under minimum ISR on broker {{ $labels.instance }}."
+
+  - name: zookeeper_alerts
+    rules:
+      - alert: ZookeeperDown
+        expr: up{job="zookeeper"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Zookeeper is down"
+          description: "Zookeeper instance {{ $labels.instance }} has been down for more than 1 minute."
+
+  - name: application_alerts
+    rules:
+      - alert: ShopAPIDown
+        expr: up{job="shop-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Shop API is down"
+          description: "Shop API has been down for more than 1 minute."
+
+      - alert: ClientAPIDown
+        expr: up{job="client-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Client API is down"
+          description: "Client API has been down for more than 1 minute."
